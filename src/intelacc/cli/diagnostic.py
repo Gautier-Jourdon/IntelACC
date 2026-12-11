@@ -12,6 +12,7 @@ import importlib.util
 import os
 import platform
 import subprocess
+import sys
 
 from dataclasses import dataclass
 
@@ -138,6 +139,19 @@ def _get_cpu_frequency() -> float | None:
     return None
 
 
+def _get_os_name() -> str:
+    """Return the operating system name, distinguishing Windows 11 from Windows 10."""
+    system = platform.system()
+    release = platform.release()
+
+    if system == "Windows" and release == "10":
+        get_win_ver = getattr(sys, "getwindowsversion", None)
+        if get_win_ver is not None and get_win_ver().build >= 22000:
+            return "Windows 11"
+
+    return f"{system} {release}".strip()
+
+
 # ---------------------------------------------------------------------------
 # CPU diagnostics
 # ---------------------------------------------------------------------------
@@ -167,7 +181,7 @@ def check_cpu() -> int:
     else:
         print("Current clock   : Unavailable")
 
-    print(f"Operating system: {platform.system()} {platform.release()}")
+    print(f"Operating system: {_get_os_name()}")
 
     print("=" * 42)
 

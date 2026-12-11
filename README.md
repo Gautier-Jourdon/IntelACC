@@ -116,6 +116,13 @@ intelacc --deps -y                # Auto-confirm installation
 
 # Check for and install updates from GitHub Releases
 intelacc --update
+
+# Downgrade to an earlier release (interactive list or specific version)
+intelacc --downgrade
+intelacc --downgrade 1.0.0
+
+# Uninstall IntelACC and its CLI
+intelacc --uninstall
 ```
 
 > You can also invoke the dependency manager directly without importing PyTorch:

@@ -15,7 +15,7 @@ from intelacc import __version__
 from intelacc.deps import main as deps_main
 
 from .diagnostic import run_diagnostics
-from .updater import update_package
+from .updater import downgrade_package, uninstall_package, update_package
 
 
 # ---------------------------------------------------------------------------
@@ -38,7 +38,9 @@ def create_parser() -> argparse.ArgumentParser:
             "  intelacc --check gpu\n"
             "  intelacc --deps\n"
             "  intelacc --deps --optional\n"
-            "  intelacc --update"
+            "  intelacc --update\n"
+            "  intelacc --downgrade [VERSION]\n"
+            "  intelacc --uninstall"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -70,6 +72,28 @@ def create_parser() -> argparse.ArgumentParser:
         dest="update",
         action="store_true",
         help="Check for and install a newer IntelACC version.",
+    )
+
+    parser.add_argument(
+        "--downgrade",
+        nargs="?",
+        const="",
+        default=None,
+        metavar="VERSION",
+        help="Downgrade IntelACC to an earlier release (optionally specify VERSION).",
+    )
+
+    parser.add_argument(
+        "--uninstall",
+        action="store_true",
+        help="Uninstall IntelACC and the 'intelacc' CLI.",
+    )
+
+    parser.add_argument(
+        "-y",
+        "--yes",
+        action="store_true",
+        help="Confirm prompts automatically (for --downgrade or --uninstall).",
     )
 
     return parser
@@ -104,6 +128,17 @@ def main(argv: list[str] | None = None) -> int:
     # Package update
     if args.update:
         return update_package()
+
+    # Package downgrade
+    if args.downgrade is not None:
+        return downgrade_package(
+            target_version=args.downgrade or None,
+            auto_yes=args.yes,
+        )
+
+    # Package uninstall
+    if args.uninstall:
+        return uninstall_package(auto_yes=args.yes)
 
     # No command supplied
     if not arguments:
