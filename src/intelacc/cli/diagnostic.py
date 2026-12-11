@@ -11,6 +11,7 @@ from __future__ import annotations
 import importlib.util
 import os
 import platform
+import subprocess
 
 from dataclasses import dataclass
 
@@ -31,23 +32,74 @@ class GPUDevice:
 
 
 def _get_cpu_name() -> str:
-    """Retrieve the CPU model name."""
+    """Retrieve the human-readable CPU model name."""
+    system = platform.system()
 
-    name = platform.processor().strip()
+    # Windows: read brand string from registry (instant, no subprocess needed)
+    if system == "Windows":
+        try:
+            import winreg
 
-    if name:
-        return name
+            with winreg.OpenKey(
+                winreg.HKEY_LOCAL_MACHINE,
+                r"HARDWARE\DESCRIPTION\System\CentralProcessor\0",
+            ) as key:
+                value, _ = winreg.QueryValueEx(key, "ProcessorNameString")
+                name = str(value).strip()
+                if name:
+                    return name
+        except OSError:
+            pass
 
-    # Linux fallback
-    try:
-        with open("/proc/cpuinfo", encoding="utf-8") as file:
-            for line in file:
-                if line.lower().startswith("model name"):
-                    return line.split(":", 1)[1].strip()
-    except OSError:
-        pass
+    # Linux: /proc/cpuinfo
+    elif system == "Linux":
+        try:
+            with open("/proc/cpuinfo", encoding="utf-8") as file:
+                for line in file:
+                    lowered = line.lower()
+                    if lowered.startswith("model name") or lowered.startswith("hardware"):
+                        name = line.split(":", 1)[1].strip()
+                        if name:
+                            return name
+        except OSError:
+            pass
 
-    return "Unknown processor"
+    # macOS: sysctl
+    elif system == "Darwin":
+        try:
+            name = subprocess.check_output(
+                ["sysctl", "-n", "machdep.cpu.brand_string"],
+                text=True,
+                stderr=subprocess.DEVNULL,
+            ).strip()
+            if name:
+                return name
+        except (OSError, subprocess.SubprocessError):
+            pass
+
+    fallback = platform.processor().strip()
+    return fallback or "Unknown processor"
+
+
+def _get_cpu_architecture() -> str:
+    """Return normalized CPU architecture (x64, x32, arm64, etc.)."""
+    machine = platform.machine().strip().lower()
+    mapping = {
+        "amd64": "x64",
+        "x86_64": "x64",
+        "x64": "x64",
+        "x86": "x32",
+        "i386": "x32",
+        "i686": "x32",
+        "x32": "x32",
+        "arm64": "arm64",
+        "aarch64": "arm64",
+    }
+    if machine in mapping:
+        return mapping[machine]
+    if machine.startswith("arm"):
+        return "arm"
+    return platform.machine().strip() or "Unknown"
 
 
 def _get_cpu_core_count() -> tuple[int | None, int]:
@@ -97,7 +149,7 @@ def check_cpu() -> int:
     print("=" * 42)
 
     name = _get_cpu_name()
-    architecture = platform.machine()
+    architecture = _get_cpu_architecture()
     physical, logical = _get_cpu_core_count()
     frequency = _get_cpu_frequency()
 

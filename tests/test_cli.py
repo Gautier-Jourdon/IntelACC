@@ -75,6 +75,19 @@ class TestDiagnostic(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("CPU Diagnostics", buf.getvalue())
 
+    def test_get_cpu_architecture_normalization(self) -> None:
+        cases = {
+            "AMD64": "x64",
+            "x86_64": "x64",
+            "x86": "x32",
+            "i686": "x32",
+            "ARM64": "arm64",
+            "aarch64": "arm64",
+        }
+        for raw, expected in cases.items():
+            with mock.patch.object(diagnostic.platform, "machine", return_value=raw):
+                self.assertEqual(diagnostic._get_cpu_architecture(), expected)
+
 
 class TestUpdater(unittest.TestCase):
     def test_is_newer_version(self) -> None:
